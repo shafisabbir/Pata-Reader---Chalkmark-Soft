@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Pata Reader</string>
+    <string name="cd_app_logo">Pata Reader logo</string>
+    <string name="cd_hero_illustration">Illuminated open book under a warm reading lamp</string>
+    <string name="cd_empty_shelf">Open book with ribbon bookmark and fountain pen</string>
+    <string name="cd_language_switch">Switch language between English and Bangla</string>
+    <string name="cd_theme_switch">Cycle reading theme</string>
+    <string name="cd_account_menu">Account options</string>
+    <string name="cd_open_pdf">Open PDF from device</string>
+    <string name="cd_bookmark_page">Bookmark current page</string>
+    <string name="cd_annotations_drawer">Open notes and bookmarks</string>
+    <string name="cd_display_settings">Open reading display settings</string>
+    <string name="cd_prev_page">Previous page</string>
+    <string name="cd_next_page">Next page</string>
+</resources>

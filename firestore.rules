@@ -1,0 +1,247 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap)
+    function isValidReaderProfile(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.language in ['en', 'bn'] &&
+        data.readingTheme in ['PAPER', 'SEPIA', 'DARK', 'AMOLED'] &&
+        data.pageFlipStyle in ['CURL_3D', 'SLIDE', 'FADE'] &&
+        data.brightness is number &&
+        data.brightness >= 0.15 &&
+        data.brightness <= 1.0 &&
+        data.keepScreenOn is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReadingBook(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 200 &&
+        data.author is string &&
+        data.author.size() <= 120 &&
+        data.fileName is string &&
+        data.fileName.size() >= 1 &&
+        data.fileName.size() <= 200 &&
+        data.fileUri is string &&
+        data.fileUri.size() >= 1 &&
+        data.fileUri.size() <= 1000 &&
+        data.localCacheName is string &&
+        data.localCacheName.size() <= 200 &&
+        data.totalPages is int &&
+        data.totalPages >= 1 &&
+        data.totalPages <= 50000 &&
+        data.currentPage is int &&
+        data.currentPage >= 0 &&
+        data.currentPage < data.totalPages &&
+        data.progressPercent is number &&
+        data.progressPercent >= 0.0 &&
+        data.progressPercent <= 100.0 &&
+        data.readingTimeSeconds is int &&
+        data.readingTimeSeconds >= 0 &&
+        data.readingTimeSeconds <= 100000000 &&
+        data.bookmarkedPages is list &&
+        data.bookmarkedPages.size() <= 500 &&
+        (data.bookmarkedPages.size() == 0 || data.bookmarkedPages[0] is int) &&
+        data.coverTintIndex is int &&
+        data.coverTintIndex >= 0 &&
+        data.coverTintIndex <= 7 &&
+        data.languageTag in ['en', 'bn', 'bilingual'] &&
+        data.favorite is bool &&
+        data.finished is bool &&
+        isValidTimestamp(data.lastOpenedAt) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPdfAnnotation(data, userId, bookId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.bookId is string &&
+        data.bookId == bookId &&
+        data.pageIndex is int &&
+        data.pageIndex >= 0 &&
+        data.pageIndex <= 50000 &&
+        data.annotationType in ['NOTE', 'HIGHLIGHT', 'INK'] &&
+        data.colorHex is string &&
+        data.colorHex.size() >= 4 &&
+        data.colorHex.size() <= 10 &&
+        data.colorHex.matches('^#[0-9a-fA-F]{3,8}$') &&
+        data.text is string &&
+        data.text.size() <= 2000 &&
+        data.anchorX is number &&
+        data.anchorX >= 0.0 &&
+        data.anchorX <= 1.0 &&
+        data.anchorY is number &&
+        data.anchorY >= 0.0 &&
+        data.anchorY <= 1.0 &&
+        data.width is number &&
+        data.width >= 0.0 &&
+        data.width <= 1.0 &&
+        data.height is number &&
+        data.height >= 0.0 &&
+        data.height <= 1.0 &&
+        data.strokeWidth is number &&
+        data.strokeWidth >= 0.5 &&
+        data.strokeWidth <= 30.0 &&
+        data.strokeCoords is list &&
+        data.strokeCoords.size() <= 400 &&
+        (data.strokeCoords.size() == 0 || data.strokeCoords[0] is number) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 4. User Reader Profile & Preferences
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'language', 'readingTheme', 'pageFlipStyle',
+          'brightness', 'keepScreenOn', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'language', 'readingTheme', 'pageFlipStyle',
+          'brightness', 'keepScreenOn', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidReaderProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidReaderProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'language', 'readingTheme', 'pageFlipStyle',
+          'brightness', 'keepScreenOn', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 5. User PDF Library & Reading History
+      match /books/{bookId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(bookId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(bookId) &&
+          incoming().keys().hasAll([
+            'userId', 'title', 'author', 'fileName', 'fileUri', 'localCacheName',
+            'totalPages', 'currentPage', 'progressPercent', 'readingTimeSeconds',
+            'bookmarkedPages', 'coverTintIndex', 'languageTag', 'favorite',
+            'finished', 'lastOpenedAt', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'author', 'fileName', 'fileUri', 'localCacheName',
+            'totalPages', 'currentPage', 'progressPercent', 'readingTimeSeconds',
+            'bookmarkedPages', 'coverTintIndex', 'languageTag', 'favorite',
+            'finished', 'lastOpenedAt', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidReadingBook(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(bookId) &&
+          isValidReadingBook(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            // Action: Save reading progress & session history
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'currentPage', 'totalPages', 'progressPercent', 'readingTimeSeconds',
+              'finished', 'lastOpenedAt', 'updatedAt', 'fileUri', 'localCacheName'
+            ]) ||
+            // Action: Toggle bookmarks
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'bookmarkedPages', 'updatedAt'
+            ]) ||
+            // Action: Edit metadata / favorite / language tag
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'author', 'languageTag', 'favorite', 'coverTintIndex', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(bookId);
+
+        // 6. Per-Book Annotations (Highlights, Notes, Ink Strokes)
+        match /annotations/{annotationId} {
+          allow get: if isOwner(userId) && isValidId(userId) && isValidId(bookId) && isValidId(annotationId);
+          allow list: if isOwner(userId) && isValidId(userId) && isValidId(bookId);
+
+          allow create: if isOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(bookId) &&
+            isValidId(annotationId) &&
+            incoming().keys().hasAll([
+              'userId', 'bookId', 'pageIndex', 'annotationType', 'colorHex',
+              'text', 'anchorX', 'anchorY', 'width', 'height',
+              'strokeWidth', 'strokeCoords', 'createdAt', 'updatedAt'
+            ]) &&
+            incoming().keys().hasOnly([
+              'userId', 'bookId', 'pageIndex', 'annotationType', 'colorHex',
+              'text', 'anchorX', 'anchorY', 'width', 'height',
+              'strokeWidth', 'strokeCoords', 'createdAt', 'updatedAt'
+            ]) &&
+            isValidPdfAnnotation(incoming(), userId, bookId) &&
+            exists(/databases/$(database)/documents/users/$(userId)/books/$(bookId));
+
+          allow update: if isOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(bookId) &&
+            isValidId(annotationId) &&
+            isValidPdfAnnotation(incoming(), userId, bookId) &&
+            incoming().userId == existing().userId &&
+            incoming().bookId == existing().bookId &&
+            incoming().pageIndex == existing().pageIndex &&
+            incoming().annotationType == existing().annotationType &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'text', 'colorHex', 'anchorX', 'anchorY', 'width', 'height', 'updatedAt'
+            ]);
+
+          allow delete: if isOwner(userId) && isValidId(userId) && isValidId(bookId) && isValidId(annotationId);
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,257 @@
+{
+  "entities": {
+    "ReaderProfile": {
+      "title": "ReaderProfile",
+      "description": "User reading preferences including language (Bangla/English), Kindle reading theme, page flip animation style, brightness, and screen wake lock.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "bn"],
+          "description": "Preferred UI language: English (en) or Bangla (bn)."
+        },
+        "readingTheme": {
+          "type": "string",
+          "enum": ["PAPER", "SEPIA", "DARK", "AMOLED"],
+          "description": "Active Kindle-style reading surface theme."
+        },
+        "pageFlipStyle": {
+          "type": "string",
+          "enum": ["CURL_3D", "SLIDE", "FADE"],
+          "description": "Page turn animation style."
+        },
+        "brightness": {
+          "type": "number",
+          "description": "Reader overlay brightness multiplier between 0.15 and 1.0."
+        },
+        "keepScreenOn": {
+          "type": "boolean",
+          "description": "Whether to keep screen awake while reading."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "language",
+        "readingTheme",
+        "pageFlipStyle",
+        "brightness",
+        "keepScreenOn",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReadingBook": {
+      "title": "ReadingBook",
+      "description": "A PDF book in the user's reading library with saved page progress, reading history timestamps, bookmarks, and local file linkage.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the PDF book."
+        },
+        "author": {
+          "type": "string",
+          "description": "Optional author or subtitle."
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Original PDF file name."
+        },
+        "fileUri": {
+          "type": "string",
+          "description": "Device SAF content URI or built-in guide URI."
+        },
+        "localCacheName": {
+          "type": "string",
+          "description": "Local cached PDF filename in app filesDir."
+        },
+        "totalPages": {
+          "type": "integer",
+          "description": "Total number of pages in the PDF."
+        },
+        "currentPage": {
+          "type": "integer",
+          "description": "Zero-indexed last read page number."
+        },
+        "progressPercent": {
+          "type": "number",
+          "description": "Reading completion percentage (0.0 to 100.0)."
+        },
+        "readingTimeSeconds": {
+          "type": "integer",
+          "description": "Accumulated reading time in seconds."
+        },
+        "bookmarkedPages": {
+          "type": "array",
+          "description": "Bounded list of zero-indexed bookmarked page numbers."
+        },
+        "coverTintIndex": {
+          "type": "integer",
+          "description": "Palette index (0-7) for the book spine cover."
+        },
+        "languageTag": {
+          "type": "string",
+          "enum": ["en", "bn", "bilingual"],
+          "description": "Language tag for the book content."
+        },
+        "favorite": {
+          "type": "boolean",
+          "description": "Whether the book is starred/pinned by the user."
+        },
+        "finished": {
+          "type": "boolean",
+          "description": "Whether the user has reached the end of the book."
+        },
+        "lastOpenedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest reading session."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "author",
+        "fileName",
+        "fileUri",
+        "localCacheName",
+        "totalPages",
+        "currentPage",
+        "progressPercent",
+        "readingTimeSeconds",
+        "bookmarkedPages",
+        "coverTintIndex",
+        "languageTag",
+        "favorite",
+        "finished",
+        "lastOpenedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PdfAnnotation": {
+      "title": "PdfAnnotation",
+      "description": "A user-created highlight, sticky note, or freehand ink annotation on a specific PDF page.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "bookId": {
+          "type": "string",
+          "description": "Parent ReadingBook document ID."
+        },
+        "pageIndex": {
+          "type": "integer",
+          "description": "Zero-indexed PDF page number."
+        },
+        "annotationType": {
+          "type": "string",
+          "enum": ["NOTE", "HIGHLIGHT", "INK"],
+          "description": "Type of annotation."
+        },
+        "colorHex": {
+          "type": "string",
+          "description": "Hex color token for the highlight, ink, or note badge."
+        },
+        "text": {
+          "type": "string",
+          "description": "Annotation text in Bangla or English."
+        },
+        "anchorX": {
+          "type": "number",
+          "description": "Normalized horizontal anchor coordinate (0.0 to 1.0)."
+        },
+        "anchorY": {
+          "type": "number",
+          "description": "Normalized vertical anchor coordinate (0.0 to 1.0)."
+        },
+        "width": {
+          "type": "number",
+          "description": "Normalized highlight box width (0.0 to 1.0)."
+        },
+        "height": {
+          "type": "number",
+          "description": "Normalized highlight box height (0.0 to 1.0)."
+        },
+        "strokeWidth": {
+          "type": "number",
+          "description": "Ink pen width in logical units (0.5 to 30.0)."
+        },
+        "strokeCoords": {
+          "type": "array",
+          "description": "Bounded flat list of normalized x,y pairs for freehand ink strokes (max 400 numbers)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "bookId",
+        "pageIndex",
+        "annotationType",
+        "colorHex",
+        "text",
+        "anchorX",
+        "anchorY",
+        "width",
+        "height",
+        "strokeWidth",
+        "strokeCoords",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/ReaderProfile" },
+      "description": "Stores each signed-in user's Pata Reader preferences (language, theme, page flip style, brightness)."
+    },
+    "/users/{userId}/books/{bookId}": {
+      "schema": { "$ref": "#/entities/ReadingBook" },
+      "description": "Stores each user's PDF reading library, exact resume page, bookmarks, and reading history."
+    },
+    "/users/{userId}/books/{bookId}/annotations/{annotationId}": {
+      "schema": { "$ref": "#/entities/PdfAnnotation" },
+      "description": "Stores per-page highlights, sticky notes, and freehand ink strokes for a user's book."
+    }
+  }
+}
